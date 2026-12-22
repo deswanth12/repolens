@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+from io import StringIO
 from pathlib import Path
 
 import click
@@ -24,6 +25,7 @@ from repolens.formatters import (
     to_dot,
     to_mermaid,
 )
+from repolens.models import FullAnalysisResult, OnboardingPlan
 
 console = Console(legacy_windows=False)
 err_console = Console(stderr=True, legacy_windows=False)
@@ -121,6 +123,7 @@ def scan_cmd(
 @main.command(name="onboard")
 @click.argument("path", default=".", required=False, type=click.Path(exists=True, file_okay=False, dir_okay=True))
 @click.option("--json", "json_output", is_flag=True, help="Output machine-readable JSON.")
+@click.option("-o", "--output", type=click.Path(path_type=Path), help="Write to a file instead of stdout.")
 @click.option("-i", "--ignore", "custom_ignores", multiple=True, help="Custom glob patterns to ignore.")
 @click.option("--no-gitignore", is_flag=True, default=False, help="Do not read .gitignore rules.")
 @click.pass_context
@@ -128,6 +131,7 @@ def onboard_cmd(
     ctx: click.Context,
     path: str,
     json_output: bool,
+    output: Path | None,
     custom_ignores: tuple[str, ...],
     no_gitignore: bool,
 ) -> None:
@@ -137,10 +141,7 @@ def onboard_cmd(
     result = engine.analyze()
 
     is_json = json_output or (ctx.parent.params.get("json_output", False) if ctx.parent else False)
-    if is_json:
-        click.echo(json.dumps(result.onboarding.to_dict(), indent=2))
-    else:
-        format_onboarding_report(result.onboarding)
+    _emit_report(result.onboarding, json_output=is_json, output=output)
 
 
 @main.command(name="hotspots")
@@ -229,6 +230,7 @@ def explain_cmd(
 
 @main.command(name="report")
 @click.argument("path", default=".", required=False, type=click.Path(exists=True, file_okay=False, dir_okay=True))
+@click.option("-o", "--output", type=click.Path(path_type=Path), help="Write to a file instead of stdout.")
 @click.option(
     "--format",
     "fmt",
@@ -241,6 +243,7 @@ def explain_cmd(
 def report_cmd(
     path: str,
     fmt: str,
+    output: Path | None,
     custom_ignores: tuple[str, ...],
     no_gitignore: bool,
 ) -> None:
@@ -248,9 +251,31 @@ def report_cmd(
     run_full_analysis(
         path=path,
         json_output=(fmt == "json"),
+        output=output,
         custom_ignores=custom_ignores,
         respect_gitignore=not no_gitignore,
     )
+
+
+def _emit_report(report: FullAnalysisResult | OnboardingPlan, *, json_output: bool, output: Path | None) -> None:
+    # Render completely before opening the destination, which may be inside the scanned tree.
+    buffer = StringIO() if output is not None else None
+    if json_output:
+        click.echo(json.dumps(report.to_dict(), indent=2), file=buffer)
+    else:
+        destination = (
+            console if buffer is None else Console(file=buffer, width=120, color_system=None, force_terminal=False)
+        )
+        if isinstance(report, OnboardingPlan):
+            format_onboarding_report(report, console=destination)
+        else:
+            format_full_report(report, console=destination)
+
+    if output is not None and buffer is not None:
+        try:
+            output.write_text(buffer.getvalue(), encoding="utf-8", newline="\n")
+        except OSError as exc:
+            raise click.ClickException(f"Cannot write report to '{output}': {exc.strerror or exc}") from exc
 
 
 def run_full_analysis(
@@ -258,6 +283,7 @@ def run_full_analysis(
     json_output: bool,
     custom_ignores: tuple[str, ...] | list[str] | None = None,
     respect_gitignore: bool = True,
+    output: Path | None = None,
 ) -> None:
     target = Path(path).resolve()
     try:
@@ -267,10 +293,7 @@ def run_full_analysis(
         err_console.print(f"[bold red]Error during analysis:[/bold red] {e}")
         sys.exit(1)
 
-    if json_output:
-        click.echo(json.dumps(result.to_dict(), indent=2))
-    else:
-        format_full_report(result)
+    _emit_report(result, json_output=json_output, output=output)
 
 
 def run_quick_scan(

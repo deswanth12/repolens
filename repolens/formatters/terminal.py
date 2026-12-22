@@ -22,11 +22,11 @@ console = Console(legacy_windows=False)
 err_console = Console(stderr=True, legacy_windows=False)
 
 
-def print_divider() -> None:
+def print_divider(console: Console = console) -> None:
     console.print("-" * 60, style="dim")
 
 
-def format_full_report(result: FullAnalysisResult) -> None:
+def format_full_report(result: FullAnalysisResult, *, console: Console = console) -> None:
     """Renders the comprehensive codebase understanding report."""
     s = result.scan.summary
 
@@ -35,7 +35,7 @@ def format_full_report(result: FullAnalysisResult) -> None:
     title.append("RepoLens ", style="bold cyan")
     title.append(f"v{__version__} -- Understand how a codebase works", style="dim")
     console.print(title)
-    print_divider()
+    print_divider(console)
 
     # Repository Overview Table
     meta_table = Table(show_header=False, box=None, padding=(0, 2))
@@ -53,7 +53,7 @@ def format_full_report(result: FullAnalysisResult) -> None:
 
     # Inferred Architecture
     if result.layers:
-        print_divider()
+        print_divider(console)
         console.print("[bold white]INFERRED ARCHITECTURE[/bold white]")
         arch_table = Table(box=None, padding=(0, 2))
         arch_table.add_column("Layer", style="bold cyan")
@@ -71,7 +71,7 @@ def format_full_report(result: FullAnalysisResult) -> None:
 
     # Entry Points
     if result.entry_points:
-        print_divider()
+        print_divider(console)
         console.print("[bold white]APPLICATION ENTRY POINTS[/bold white]")
         ep_table = Table(box=None, padding=(0, 2))
         ep_table.add_column("File", style="cyan")
@@ -86,7 +86,7 @@ def format_full_report(result: FullAnalysisResult) -> None:
 
     # Dependency Hotspots
     if result.hotspots:
-        print_divider()
+        print_divider(console)
         console.print("[bold white]STRUCTURAL HOTSPOTS[/bold white] [dim](High connectivity / Core coordination)[/dim]")
         hs_table = Table(box=None, padding=(0, 2))
         hs_table.add_column("Module", style="cyan")
@@ -100,7 +100,7 @@ def format_full_report(result: FullAnalysisResult) -> None:
 
     # Recommended Reading Order
     if result.reading_order:
-        print_divider()
+        print_divider(console)
         console.print("[bold white]RECOMMENDED READING ORDER[/bold white]")
         ro_table = Table(box=None, padding=(0, 2))
         ro_table.add_column("#", style="bold green", width=4)
@@ -115,20 +115,20 @@ def format_full_report(result: FullAnalysisResult) -> None:
     # Next file to read banner
     if result.reading_order:
         next_step = result.reading_order[0]
-        print_divider()
+        print_divider(console)
         console.print(f"[bold green]NEXT FILE TO READ:[/bold green] [bold cyan]{next_step.rel_path}[/bold cyan]")
         console.print(f"[dim]{next_step.purpose}[/dim]")
 
-    print_divider()
+    print_divider(console)
 
 
-def format_onboarding_report(plan: OnboardingPlan) -> None:
+def format_onboarding_report(plan: OnboardingPlan, *, console: Console = console) -> None:
     """Renders the 30-minute contributor onboarding blueprint."""
     title = Text()
     title.append("RepoLens ", style="bold cyan")
     title.append(f"v{__version__} -- Contributor Onboarding: {plan.project_name}", style="dim")
     console.print(title)
-    print_divider()
+    print_divider(console)
     console.print("[bold white]YOUR FIRST 30 MINUTES[/bold white]")
     console.print("[dim]A structured, time-boxed roadmap to build a working mental model.[/dim]\n")
 
@@ -138,7 +138,7 @@ def format_onboarding_report(plan: OnboardingPlan) -> None:
         console.print(f"  [bold cyan]Files to open:[/bold cyan] {targets_str}")
         console.print(f"  [bold yellow]What to understand:[/bold yellow] {p.takeaway}\n")
 
-    print_divider()
+    print_divider(console)
 
 
 def format_hotspots_report(hotspots: list[HotspotRecord]) -> None:
