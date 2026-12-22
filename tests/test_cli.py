@@ -3,10 +3,12 @@
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from repolens import __version__
 from repolens.cli import main
+from repolens.engine import RepoLensEngine
 
 
 def test_cli_version():
@@ -100,6 +102,70 @@ def test_cli_report_json(tmp_path: Path):
     assert "reading_order" in data
     assert "onboarding" in data
     assert "graph" in data
+
+
+@pytest.mark.parametrize(
+    ("command", "flag", "heading"),
+    [("report", "--output", "Project:"), ("onboard", "-o", "YOUR FIRST 30 MINUTES")],
+)
+def test_cli_text_output(tmp_path: Path, command: str, flag: str, heading: str):
+    repo = tmp_path / "demo"
+    repo.mkdir()
+    (repo / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    runner = CliRunner()
+    args = [command, str(repo)]
+    default = runner.invoke(main, args)
+    assert default.exit_code == 0
+    assert heading in default.output
+
+    dest = tmp_path / "résumé notes.txt"
+    result = runner.invoke(main, [*args, flag, str(dest)], env={"FORCE_COLOR": "1"})
+    assert result.exit_code == 0
+    assert result.output == ""
+    text = dest.read_text(encoding="utf-8")
+    assert heading in text
+    assert "-" * 60 in text
+    assert "\x1b" not in text
+
+
+@pytest.mark.parametrize(
+    ("args", "flag"),
+    [(["report", "--format", "json"], "-o"), (["onboard", "--json"], "--output")],
+)
+def test_cli_json_output_matches_stdout(tmp_path: Path, args: list[str], flag: str):
+    (tmp_path / "main.py").write_text("x = 10\n", encoding="utf-8")
+    runner = CliRunner()
+    default = runner.invoke(main, [*args, str(tmp_path)])
+    assert default.exit_code == 0
+
+    # A new report inside the repository must not appear in its own scan.
+    dest = tmp_path / "analysis.txt"
+    result = runner.invoke(main, [*args, str(tmp_path), flag, str(dest)])
+    assert result.exit_code == 0
+    assert result.output == ""
+    assert json.loads(dest.read_text(encoding="utf-8")) == json.loads(default.output)
+
+
+@pytest.mark.parametrize("command", ["report", "onboard"])
+def test_cli_output_write_error(tmp_path: Path, command: str):
+    dest = tmp_path / "missing" / "report.txt"
+    result = CliRunner().invoke(main, [command, str(tmp_path), "-o", str(dest)])
+    assert result.exit_code == 1
+    assert "Cannot write report" in result.output
+    assert "report.txt" in result.output
+
+
+@pytest.mark.parametrize("command", ["report", "onboard"])
+def test_cli_output_survives_failed_analysis(tmp_path: Path, command: str, monkeypatch):
+    def fail_analysis(self):
+        raise ValueError("analysis failed")
+
+    monkeypatch.setattr(RepoLensEngine, "analyze", fail_analysis)
+    dest = tmp_path / "previous.txt"
+    dest.write_text("previous report", encoding="utf-8")
+    result = CliRunner().invoke(main, [command, str(tmp_path), "-o", str(dest)])
+    assert result.exit_code != 0
+    assert dest.read_text(encoding="utf-8") == "previous report"
 
 
 def test_cli_ignore_flag(tmp_path: Path):

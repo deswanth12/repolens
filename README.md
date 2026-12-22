@@ -241,12 +241,22 @@ pip install -e ".[dev]"
 | Command | Usage | Description |
 | :--- | :--- | :--- |
 | **`repolens`** | `repolens [PATH]` | Comprehensive codebase overview (entry points, layers, hotspots, reading order). |
-| **`repolens onboard`** | `repolens onboard [PATH]` | Generate the "Your First 30 Minutes" structured contributor guide. |
+| **`repolens onboard`** | `repolens onboard [PATH] [--json] [-o FILE]` | Generate the "Your First 30 Minutes" structured contributor guide. |
 | **`repolens hotspots`** | `repolens hotspots [PATH]` | Inspect module connectivity table (callers, dependencies, structural role). |
 | **`repolens map`** | `repolens map [PATH] [--format mermaid\|dot\|json]` | Output module dependency graph for visualization. |
 | **`repolens explain`** | `repolens explain <FILE> [--repo PATH]` | Deep-dive into a specific file: extracted symbols, incoming callers, and dependencies. |
 | **`repolens scan`** | `repolens scan [PATH]` | Fast file discovery pass with language distribution and category breakdown. |
-| **`repolens report`** | `repolens report [PATH] [--format text\|json]` | Complete codebase understanding report. |
+| **`repolens report`** | `repolens report [PATH] [--format text\|json] [-o FILE]` | Complete codebase understanding report. |
+
+Use `-o FILE` or `--output FILE` with `report` or `onboard` to save UTF-8 output instead of printing it.
+Files contain plain text by default. Choose JSON explicitly; the filename extension does not select a format.
+The parent directory must exist. A successful write replaces any previous contents.
+
+```bash
+repolens report . --format json --output report.json
+repolens onboard . -o onboarding.txt
+repolens onboard . --json -o onboarding.json
+```
 
 ### Global Options
 - `--json`: Output machine-readable JSON across all commands.
